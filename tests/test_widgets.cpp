@@ -17,6 +17,7 @@
 #include "sdlw/listbox.h"
 #include "sdlw/listview.h"
 #include "sdlw/filelist.h"
+#include "sdlw/path.h"
 
 #include <filesystem>
 #include <fstream>
@@ -573,6 +574,34 @@ TEST(filelist_lists_folders_first_and_navigates) {
     bool activated = fl.update(win, font);
     CHECK(activated);
     CHECK(fl.selectedEntry() && !fl.selectedEntry()->isDir);
+
+    std::error_code ec; fs::remove_all(base, ec);
+}
+
+TEST(filelist_handles_non_ansi_names) {
+    namespace fs = std::filesystem;
+    // Names outside the Windows ANSI code page (e.g. Romanian t-comma, emoji):
+    // path::string() throws on these, which used to crash the file manager.
+    fs::path base = fs::temp_directory_path() / ("sdlw_fl_u8_" + std::to_string(::time(nullptr)));
+    const std::string dirName  = "CroÈia â­ï¸";   // "Croația ⭐️"
+    const std::string fileName = "CegÅa.stl";                              // "Cegła.stl"
+    fs::create_directories(base / utf8ToPath(dirName));
+    { std::ofstream(base / utf8ToPath(fileName)) << "x"; }
+
+    Window win{Window::Headless{}};
+    Font font; loadMono(font);
+    FileList fl(0, 0, 300, 300);
+    CHECK(fl.setPath(pathToUtf8(base)));
+    CHECK_EQ(fl.list().rowCount(), 3);
+    CHECK_STR_EQ((*fl.list().rowAt(1))[0], dirName.c_str());
+    CHECK_STR_EQ((*fl.list().rowAt(2))[0], fileName.c_str());
+    CHECK_STR_EQ((*fl.list().rowAt(2))[2], "stl");
+
+    // Navigate into the non-ANSI folder (row 1 at y=60) and render a frame.
+    win.clearFrameInput(); win.feedMouse(30, 60, true); win.feedMousePress(2);
+    fl.update(win, font);
+    CHECK(utf8ToPath(fl.path()).filename() == utf8ToPath(dirName));
+    fl.draw(win.renderer(), font);
 
     std::error_code ec; fs::remove_all(base, ec);
 }

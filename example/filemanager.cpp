@@ -11,6 +11,7 @@
 #include "sdlw/filelist.h"
 #include "sdlw/focus.h"
 #include "sdlw/layout.h"
+#include "sdlw/path.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -54,7 +55,7 @@ int Main(int argc, char** argv) {
     }
 
     std::error_code ec;
-    std::string start = fs::current_path(ec).string();
+    std::string start = pathToUtf8(fs::current_path(ec));
 
     Label title("sdlw file manager", 0, 0);
     Label leftPath("", 0, 0), rightPath("", 0, 0);
@@ -156,7 +157,7 @@ int Main(int argc, char** argv) {
             if (!e || e->name == "..") status.setText("Select a file or folder first.");
             else {
                 std::error_code e1;
-                copyEntry(fs::path(active->path()) / e->name, fs::path(other->path()) / e->name, e->isDir, e1);
+                copyEntry(utf8ToPath(active->path()) / utf8ToPath(e->name), utf8ToPath(other->path()) / utf8ToPath(e->name), e->isDir, e1);
                 if (e1) status.setText("Copy failed: " + e1.message());
                 else { status.setText("Copied " + e->name); refresh(*other); }
             }
@@ -165,8 +166,8 @@ int Main(int argc, char** argv) {
             const FileList::Entry* e = active->selectedEntry();
             if (!e || e->name == "..") status.setText("Select a file or folder first.");
             else {
-                fs::path from = fs::path(active->path()) / e->name;
-                fs::path to   = fs::path(other->path()) / e->name;
+                fs::path from = utf8ToPath(active->path()) / utf8ToPath(e->name);
+                fs::path to   = utf8ToPath(other->path()) / utf8ToPath(e->name);
                 std::error_code e1;
                 fs::rename(from, to, e1);
                 if (e1) {                       // cross-device: copy then delete
@@ -182,15 +183,15 @@ int Main(int argc, char** argv) {
             if (!e || e->name == "..") status.setText("Select a file or folder first.");
             else {
                 std::error_code e1;
-                fs::remove_all(fs::path(active->path()) / e->name, e1);
+                fs::remove_all(utf8ToPath(active->path()) / utf8ToPath(e->name), e1);
                 if (e1) status.setText("Delete failed: " + e1.message());
                 else { status.setText("Deleted " + e->name); refresh(*active); }
             }
         }
         if (doUp) {   // Backspace: go up one directory in the active pane.
-            fs::path p = fs::path(active->path());
+            fs::path p = utf8ToPath(active->path());
             fs::path parent = p.parent_path();
-            if (!parent.empty() && parent != p) active->setPath(parent.string());
+            if (!parent.empty() && parent != p) active->setPath(pathToUtf8(parent));
         }
 
         render();

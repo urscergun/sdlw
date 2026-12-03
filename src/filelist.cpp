@@ -1,5 +1,6 @@
 #include "sdlw/filelist.h"
 #include "sdlw/font.h"
+#include "sdlw/path.h"
 
 #include "text_util.h" // detail::toLower for case-insensitive sort
 
@@ -26,7 +27,7 @@ std::string humanSize(std::uintmax_t b) {
 }
 std::string typeLabel(const std::string& name, bool isDir) {
     if (isDir) return name == ".." ? std::string() : std::string("Folder");
-    std::string ext = fs::path(name).extension().string(); // ".cpp"
+    std::string ext = pathToUtf8(utf8ToPath(name).extension()); // ".cpp"
     return ext.empty() ? std::string("File") : ext.substr(1);
 }
 } // namespace
@@ -49,8 +50,8 @@ void FileList::applyColumns() {
 
 bool FileList::setPath(const std::string& path) {
     std::error_code ec;
-    fs::path dir = fs::weakly_canonical(fs::path(path), ec);
-    if (ec) { dir = fs::absolute(fs::path(path), ec); }
+    fs::path dir = fs::weakly_canonical(utf8ToPath(path), ec);
+    if (ec) { dir = fs::absolute(utf8ToPath(path), ec); }
     if (ec || !fs::is_directory(dir, ec)) return false;
 
     std::vector<Entry> es;
@@ -62,7 +63,7 @@ bool FileList::setPath(const std::string& path) {
         const fs::directory_entry& de = *it;
         std::error_code e2;
         Entry entry;
-        entry.name = de.path().filename().string();
+        entry.name = pathToUtf8(de.path().filename());
         entry.isDir = de.is_directory(e2);
         entry.size = (!entry.isDir && de.is_regular_file(e2)) ? de.file_size(e2) : 0;
         es.push_back(std::move(entry));
@@ -77,7 +78,7 @@ bool FileList::setPath(const std::string& path) {
     });
 
     entries_ = std::move(es);
-    path_ = dir.string();
+    path_ = pathToUtf8(dir);
     rebuildRows();
     return true;
 }
@@ -108,8 +109,8 @@ bool FileList::update(Window& win, Font& font) {
 
     const Entry* e = selectedEntry();
     if (!e) return false;
-    if (e->name == "..") { setPath(fs::path(path_).parent_path().string()); return false; }
-    if (e->isDir)        { setPath((fs::path(path_) / e->name).string()); return false; }
+    if (e->name == "..") { setPath(pathToUtf8(utf8ToPath(path_).parent_path())); return false; }
+    if (e->isDir)        { setPath(pathToUtf8(utf8ToPath(path_) / utf8ToPath(e->name))); return false; }
     return true;   // a file was activated
 }
 
